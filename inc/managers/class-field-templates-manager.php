@@ -71,7 +71,18 @@ class Field_Templates_Manager extends Base_Manager {
 
 		$key = $template_parts[0];
 
-		$attributes = apply_filters("wu_{$key}_render_attributes", wu_request('attributes'));
+		$attributes = wu_request('attributes');
+
+		/*
+		 * This endpoint is public, so the list of the customer's own sites must
+		 * never come from the request: any site listed there is rendered even
+		 * when it is not a site template.
+		 */
+		if ('template_selection' === $key && is_array($attributes)) {
+			$attributes['customer_sites'] = $this->get_current_customer_site_ids();
+		}
+
+		$attributes = apply_filters("wu_{$key}_render_attributes", $attributes);
 
 		$response = [
 			'html' => $template_class->render($attributes),
@@ -186,6 +197,23 @@ class Field_Templates_Manager extends Base_Manager {
 	public function get_templates($field_type) {
 
 		return wu_get_isset($this->get_field_templates(), $field_type, []);
+	}
+
+	/**
+	 * Returns the IDs of the sites the current customer may use as a template.
+	 *
+	 * @since n.e.x.t
+	 * @return int[]
+	 */
+	protected function get_current_customer_site_ids() {
+
+		if ( ! wu_get_setting('allow_own_site_as_template', false)) {
+			return [];
+		}
+
+		$customer = wu_get_current_customer();
+
+		return $customer ? array_map('intval', $customer->get_sites(['fields' => 'ids'])) : [];
 	}
 
 	/**
